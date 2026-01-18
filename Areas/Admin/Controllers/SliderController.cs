@@ -1,0 +1,62 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using WebAppPractiece.Areas.Admin.ViewModels.SliderVMs;
+using WebAppPractiece.Data;
+using WebAppPractiece.Models;
+
+namespace WebAppPractiece.Areas.Admin.Controllers
+{
+    [Area("Admin")]
+    public class SliderController : Controller
+    {
+        private readonly AppDbContext _context;
+        private readonly IWebHostEnvironment _env;
+        public SliderController(AppDbContext context, IWebHostEnvironment env)
+        {
+            _context = context;
+            _env = env;
+        }
+
+        public async Task<IActionResult> Index()
+        {
+            IEnumerable<Slider> sliders = await _context.Sliders.Where(m => !m.IsDeleted).ToListAsync();
+
+            IEnumerable<GetAllSliderVM> getAllSliderVMs = sliders.Select(s => new GetAllSliderVM()
+            {
+                Id = s.Id,
+                Image = s.Image
+            });
+
+
+            return View(getAllSliderVMs);
+        }
+        public IActionResult Create()
+        {
+            return View();
+        }
+        [HttpPost]
+        public async Task<IActionResult> Create(CreateSliderVM request)
+        {
+            string fileName = Guid.NewGuid().ToString() + "_" + request.Photo.FileName;
+
+            string path = Path.Combine(_env.WebRootPath, "img", fileName);
+
+            using (FileStream fileStream = new(path, FileMode.Create))
+            {
+                request.Photo.CopyTo(fileStream);
+            }
+
+            Slider newSlider = new()
+            {
+                Image = fileName
+            };
+
+            await _context.Sliders.AddAsync(newSlider);
+            await _context.SaveChangesAsync();
+
+            return RedirectToAction(nameof(Index));
+        }
+    }
+}
